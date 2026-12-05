@@ -1,4 +1,5 @@
 """FastAPI application entry point."""
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -9,7 +10,14 @@ from backend.app.db import init_db
 from backend.app.routes.products import router as products_router
 from backend.app.routes.orders import router as orders_router
 
-app = FastAPI(title="Take Ownership API")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db(seed=True)
+    yield
+
+
+app = FastAPI(title="Take Ownership API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -24,8 +32,3 @@ app.include_router(orders_router)
 images_path = Path(__file__).parent.parent.parent / "seed" / "images"
 if images_path.exists():
     app.mount("/images", StaticFiles(directory=str(images_path)), name="images")
-
-
-@app.on_event("startup")
-def on_startup():
-    init_db(seed=True)
