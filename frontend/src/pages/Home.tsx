@@ -1,37 +1,33 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { fetchProducts, Product } from "../api";
+import { getProducts, imageUrl, Product } from "../api";
 import { GradeBadge } from "../components/GradeBadge";
 import { Money } from "../components/Money";
 
-const CATEGORY_LABELS: Record<string, string> = {
-  laptop: "Laptop",
-  "dien-thoai": "Phone",
-  "may-tinh-bang": "Tablet",
-  "phu-kien": "Accessory",
-};
+const CATEGORIES: { value: string; label: string }[] = [
+  { value: "laptop", label: "Laptop" },
+  { value: "dien-thoai", label: "Phone" },
+  { value: "may-tinh-bang", label: "Tablet" },
+  { value: "phu-kien", label: "Accessory" },
+];
 
-function imgSrc(image: string | null): string | null {
-  if (!image) return null;
-  const parts = image.replace(/\\/g, "/").split("/");
-  return `/images/${parts[parts.length - 1]}`;
-}
+const GRADES = ["A", "B", "C", "Parts"];
 
 export default function Home() {
   const navigate = useNavigate();
-  const { data: products = [], isLoading, error } = useQuery({ queryKey: ["products"], queryFn: fetchProducts });
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [grade, setGrade] = useState("");
 
-  const categories = Array.from(new Set(products.map((p) => p.category)));
-
-  const filtered = products.filter((p) => {
-    const matchSearch = p.name.toLowerCase().includes(search.toLowerCase());
-    const matchCategory = !category || p.category === category;
-    const matchGrade = !grade || p.grade === grade;
-    return matchSearch && matchCategory && matchGrade;
+  const { data: products = [], isLoading, error } = useQuery({
+    queryKey: ["products", search, category, grade],
+    queryFn: () =>
+      getProducts({
+        search: search || undefined,
+        category: category || undefined,
+        grade: grade || undefined,
+      }),
   });
 
   if (isLoading) return <div className="empty-state">Đang tải...</div>;
@@ -40,22 +36,62 @@ export default function Home() {
   return (
     <div>
       <h1 className="page-title">Thiết bị tân trang</h1>
+
+      {/* Filters */}
       <div className="filters">
-        <input className="form-control filters__search" placeholder="Tìm theo tên..." value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select className="form-control" style={{ width: "auto" }} value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="">Tất cả danh mục</option>
-          {categories.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c] ?? c}</option>)}
-        </select>
-        <select className="form-control" style={{ width: "auto" }} value={grade} onChange={(e) => setGrade(e.target.value)}>
-          <option value="">Tất cả grade</option>
-          {["A", "B", "C", "Parts"].map((g) => <option key={g} value={g}>{g}</option>)}
-        </select>
+        <input
+          className="form-control filters__search"
+          placeholder="Tìm theo tên..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+
+        {/* Category filter buttons */}
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <button
+            className={`btn btn--sm ${category === "" ? "btn--primary" : "btn--ghost"}`}
+            onClick={() => setCategory("")}
+          >
+            All
+          </button>
+          {CATEGORIES.map((c) => (
+            <button
+              key={c.value}
+              className={`btn btn--sm ${category === c.value ? "btn--primary" : "btn--ghost"}`}
+              onClick={() => setCategory(c.value)}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Grade filter buttons */}
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <button
+            className={`btn btn--sm ${grade === "" ? "btn--secondary" : "btn--ghost"}`}
+            onClick={() => setGrade("")}
+          >
+            All
+          </button>
+          {GRADES.map((g) => (
+            <button
+              key={g}
+              className={`btn btn--sm ${grade === g ? "btn--secondary" : "btn--ghost"}`}
+              onClick={() => setGrade(g)}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
       </div>
-      {filtered.length === 0 ? (
+
+      {products.length === 0 ? (
         <div className="empty-state">Không tìm thấy sản phẩm.</div>
       ) : (
         <div className="product-grid">
-          {filtered.map((p) => <ProductCard key={p.id} product={p} onClick={() => navigate(`/products/${p.id}`)} />)}
+          {products.map((p) => (
+            <ProductCard key={p.id} product={p} onClick={() => navigate(`/products/${p.id}`)} />
+          ))}
         </div>
       )}
     </div>
@@ -63,18 +99,34 @@ export default function Home() {
 }
 
 function ProductCard({ product: p, onClick }: { product: Product; onClick: () => void }) {
-  const src = imgSrc(p.image);
+  const src = p.image ? imageUrl(p.image) : null;
+
   return (
-    <div className="product-card" onClick={onClick} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onClick()}>
+    <div
+      className="product-card"
+      onClick={onClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => e.key === "Enter" && onClick()}
+    >
       {p.stock === 0 && <span className="sold-out-overlay">Sold out</span>}
-      {src ? <img className="product-card__img" src={src} alt={p.name} loading="lazy" /> : <div className="product-card__img-placeholder">No photo</div>}
+      {src ? (
+        <img className="product-card__img" src={src} alt={p.name} loading="lazy" />
+      ) : (
+        <div className="product-card__img-placeholder">No photo</div>
+      )}
       <div className="product-card__body">
         <div className="product-card__name">{p.name}</div>
         <div className="product-card__meta">
+          {/* Badge shows only letter on home page */}
           <GradeBadge grade={p.grade} />
-          {p.battery !== null && <span className="product-card__battery">{p.battery}%</span>}
+          {p.battery !== null && (
+            <span className="product-card__battery">{p.battery}%</span>
+          )}
         </div>
-        <div className="product-card__price"><Money amount={p.price} /></div>
+        <div className="product-card__price">
+          <Money amount={p.price} />
+        </div>
       </div>
     </div>
   );
