@@ -1,17 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchOrders } from "../api";
+import { getOrders } from "../api";
 import { Money } from "../components/Money";
 
 export default function AdminOrders() {
-  const { data: orders = [], isLoading, error } = useQuery({ queryKey: ["orders"], queryFn: fetchOrders });
+  const { data: orders = [], isLoading, error } = useQuery({
+    queryKey: ["orders"],
+    queryFn: getOrders,
+  });
 
   if (isLoading) return <div className="empty-state">Đang tải...</div>;
   if (error) return <div className="empty-state">Không thể tải đơn hàng.</div>;
 
+  // Newest first — sort by id descending as backup if backend doesn't guarantee order
+  const sorted = [...orders].sort((a, b) => b.id - a.id);
+
   return (
     <div>
       <h1 className="page-title">Đơn hàng</h1>
-      {orders.length === 0 ? (
+
+      {sorted.length === 0 ? (
         <div className="empty-state">Chưa có đơn hàng nào.</div>
       ) : (
         <div className="table-wrap">
@@ -26,17 +33,29 @@ export default function AdminOrders() {
               </tr>
             </thead>
             <tbody>
-              {orders.map((o) => (
+              {sorted.map((o) => (
                 <tr key={o.id}>
-                  <td style={{ fontFamily: "var(--font-mono)", fontWeight: 600 }}>{o.order_code}</td>
+                  <td style={{ fontFamily: "var(--font-mono)", fontWeight: 600 }}>
+                    {o.order_code}
+                  </td>
                   <td>
                     <div style={{ fontWeight: 600 }}>{o.customer_name}</div>
-                    <div style={{ fontSize: "0.82rem", color: "var(--color-text-muted)" }}>{o.customer_phone}</div>
+                    <div style={{ fontSize: "0.82rem", color: "var(--color-text-muted)" }}>
+                      {o.customer_phone}
+                    </div>
                   </td>
-                  <td><Money amount={o.total} /></td>
-                  <td><span className={`status-badge status-badge--${o.status}`}>{o.status}</span></td>
+                  <td>
+                    <Money amount={o.total} />
+                  </td>
+                  <td>
+                    <span className={`status-badge status-badge--${o.status}`}>
+                      {o.status}
+                    </span>
+                  </td>
                   <td style={{ fontSize: "0.82rem", color: "var(--color-text-muted)" }}>
-                    {o.created_at ? new Date(o.created_at).toLocaleDateString("vi-VN") : "—"}
+                    {o.created_at
+                      ? new Date(o.created_at).toLocaleDateString("vi-VN")
+                      : "—"}
                   </td>
                 </tr>
               ))}
