@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
 
 export interface CartItem {
   productId: string;
@@ -15,13 +15,32 @@ interface CartContextValue {
   updateQty: (productId: string, qty: number) => void;
   removeItem: (productId: string) => void;
   clearCart: () => void;
+  /** Total number of units across all cart lines */
+  totalItems: number;
+  /** Alias for totalItems (backward compat) */
   totalUnits: number;
+}
+
+const STORAGE_KEY = "cart";
+
+function loadCart(): CartItem[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as CartItem[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const [items, setItems] = useState<CartItem[]>(loadCart);
+
+  // Persist to localStorage on every change
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  }, [items]);
 
   const addItem = useCallback((item: Omit<CartItem, "quantity">, qty: number) => {
     setItems((prev) => {
@@ -50,10 +69,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = useCallback(() => setItems([]), []);
 
-  const totalUnits = items.reduce((s, i) => s + i.quantity, 0);
+  const totalItems = items.reduce((s, i) => s + i.quantity, 0);
 
   return (
-    <CartContext.Provider value={{ items, addItem, updateQty, removeItem, clearCart, totalUnits }}>
+    <CartContext.Provider
+      value={{ items, addItem, updateQty, removeItem, clearCart, totalItems, totalUnits: totalItems }}
+    >
       {children}
     </CartContext.Provider>
   );

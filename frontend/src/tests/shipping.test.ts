@@ -1,10 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { calcShipping } from "../utils";
 
-function calcShipping(subtotal: number): number {
-  return subtotal >= 500_000 ? 0 : 30_000;
-}
-
-describe("shipping", () => {
+describe("calcShipping", () => {
   it("charges 30000 below threshold", () => {
     expect(calcShipping(0)).toBe(30_000);
     expect(calcShipping(499_999)).toBe(30_000);
@@ -13,6 +10,6 @@ describe("shipping", () => {
     expect(calcShipping(500_000)).toBe(0);
   });
   it("is free above threshold", () => {
-    expect(calcShipping(600_000)).toBe(0);
+    expect(calcShipping(1_000_000)).toBe(0);
   });
 });

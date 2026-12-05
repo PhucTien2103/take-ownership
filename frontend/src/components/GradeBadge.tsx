@@ -1,12 +1,20 @@
 const GRADE_LABELS: Record<string, string> = {
-  A: "A – Like new",
-  B: "B – Light wear",
-  C: "C – Visible wear",
-  Parts: "Parts – For parts",
+  A: "Like new",
+  B: "Light wear",
+  C: "Visible wear",
+  Parts: "For parts",
 };
 
-export function GradeBadge({ grade }: { grade: string }) {
-  return <span className={`grade-badge grade-badge--${grade}`}>{GRADE_LABELS[grade] ?? grade}</span>;
+interface GradeBadgeProps {
+  grade: string;
+  /** When true, show full meaning after the letter, e.g. "A – Like new" */
+  showLabel?: boolean;
+}
+
+export function GradeBadge({ grade, showLabel = false }: GradeBadgeProps) {
+  const label = GRADE_LABELS[grade] ?? grade;
+  const text = showLabel ? `${grade} – ${label}` : grade;
+  return <span className={`grade-badge grade-badge--${grade}`}>{text}</span>;
 }
 
 export function gradeLabel(grade: string): string {
